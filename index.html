@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TFlow — Внутренний веб-сервис (полный)</title>
+  <style>
+    :root{
+      --accent:#6ca9ff; --accent-dark:#354c9b; --bg1:#6ca9ff; --bg2:#ffffff;
+      --card1:#8ebdfc; --card2:#9ed4f7; --muted:#6b7280; --text:#1f1f1f;
+      --white:#ffffff; --radius:14px; --shadow: 0 8px 30px rgba(0,0,0,0.12);
+      --glass: rgba(255,255,255,0.45);
+    }
+    
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family:"Segoe UI", Roboto, Arial, sans-serif; 
+      -webkit-font-smoothing:antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    body {
+      min-height: 100vh;
+      margin: 0; 
+      background: linear-gradient(180deg, var(--bg1) 0%, #cfe7ff 40%, var(--bg2) 100%); 
+      color:var(--text);
+    }
+    
+    #root {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    /* Header */
+    header.app-header {
+      display:flex; 
+      align-items:center; 
+      justify-content:space-between; 
+      padding:14px 18px; 
+      background: rgba(255,255,255,0.92); 
+      backdrop-filter: blur(6px); 
+      border-bottom: 1px solid rgba(0,0,0,0.06); 
+      position: sticky; 
+      top:0; 
+      z-index:50;
+    }
+    
+    .brand {
+      display:flex; 
+      gap:12px; 
+      align-items:center;
+      min-width: 0;
+    }
+    
+    .logo {
+      width:44px;
+      height:44px;
+      border-radius:10px;
+      background: linear-gradient(135deg,var(--card1),var(--card2)); 
+      box-shadow:var(--shadow); 
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:white;
+      font-weight:700;
+      flex-shrink: 0;
+    }
+    
+    .brand-text {
+      min-width: 0;
+      overflow: hidden;
+    }
+    
+    .brand h1 {
+      margin:0;
+      font-size:18px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    nav.main-nav {
+      display:flex; 
+      gap:8px; 
+      align-items:center
+    }
+    
+    nav.main-nav button {
+      background:transparent;
+      border:none;
+      padding:8px 10px;
+      border-radius:10px;
+      cursor:pointer;
+      font-weight:600;
+      white-space: nowrap;
+    }
+    
+    nav.main-nav button.active {
+      background: linear-gradient(90deg,var(--accent),#5aa0ff); 
+      color:white; 
+      box-shadow:0 6px 20px rgba(0,0,0,0.12)
+    }
+    
+    .header-actions {
+      display:flex; 
+      gap:8px; 
+      align-items:center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    
+    .btn {
+      background:var(--accent-dark); 
+      color:white; 
+      border:none; 
+      padding:8px 12px; 
+      border-radius:10px; 
+      cursor:pointer; 
+      font-weight:700;
+      white-space: nowrap;
+    }
+    
+    .btn.ghost {
+      background:transparent;
+      color:var(--accent-dark);
+      border:1px solid rgba(53,76,155,0.08)
+    }
+    
+    .btn.small {
+      padding:6px 8px;
+      font-size:13px
+    }
+    
+    .hamburger {
+      display:none;
+      background:transparent;
+      border:none;
+      font-size:22px;
+      padding:6px;
+      cursor:pointer;
+      flex-shrink: 0;
+    }
+
+    /* Layout */
+    main.app {
+      display:flex; 
+      gap:20px; 
+      padding:18px; 
+      flex: 1;
+      box-sizing:border-box;
+    }
+    
+    .sidebar {
+      width:240px; 
+      min-width:160px; 
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.04)); 
+      border-radius:14px; 
+      padding:14px; 
+      box-shadow:var(--shadow); 
+      color:white; 
+      display:flex; 
+      flex-direction:column; 
+      gap:8px; 
+      align-self:flex-start;
+      flex-shrink: 0;
+    }
+    
+    .sidebar .section-title {
+      font-size:13px; 
+      font-weight:700; 
+      color:rgba(255,255,255,0.95)
+    }
+    
+    .sidebar a {
+      color:rgba(255,255,255,0.95); 
+      text-decoration:none; 
+      padding:8px 10px; 
+      border-radius:8px; 
+      display:block; 
+      font-weight:600
+    }
+    
+    .sidebar a:hover {
+      background: rgba(255,255,255,0.06)
+    }
+    
+    .workspace {
+      flex:1; 
+      display:flex; 
+      flex-direction:column; 
+      gap:14px;
+      min-width: 0;
+    }
+
+    .card {
+      background: linear-gradient(135deg,var(--card1),var(--card2)); 
+      border-radius:12px; 
+      padding:14px; 
+      box-shadow:var(--shadow); 
+      color:white
+    }
+    
+    .card.light {
+      background:var(--white); 
+      color:var(--text); 
+      box-shadow:0 8px 30px rgba(0,0,0,0.06)
+    }
+    
+    .card h2 {
+      margin:0 0 10px 0
+    }
+
+    /* Login */
+    .login-wrapper {
+      display:flex; 
+      align-items:center; 
+      justify-content:center; 
+      padding:30px 16px; 
+      width:100%; 
+      min-height:64vh;
+      flex: 1;
+    }
+    
+    .login-box {
+      position:relative; 
+      background: linear-gradient(135deg,#8ebdfc,#9ed4f7); 
+      padding:28px 28px; 
+      border-radius:16px; 
+      box-shadow:0 8px 30px rgba(0,0,0,0.2); 
+      width:100%; 
+      max-width:420px; 
+      color:white
+    }
+    
+    .login-box::before, .login-box::after {
+      content:"";
+      position:absolute; 
+      inset:0;
+      border-radius:16px; 
+      z-index:-1; 
+      opacity:0.6; 
+      transform:translate(12px,8px); 
+      background:linear-gradient(135deg,#a3ccff,#bde2ff)
+    }
+    
+    .login-box::after {
+      transform:translate(28px,16px); 
+      opacity:0.35
+    }
+    
+    .login-box h2 {
+      margin:0 0 12px
+    }
+    
+    .login-box label {
+      display:block;
+      margin:8px 0 6px;
+      color:rgba(255,255,255,0.95)
+    }
+    
+    .login-box input {
+      width:100%; 
+      padding:10px 12px; 
+      border-radius:12px; 
+      border:none; 
+      background:rgba(255,255,255,0.45); 
+      outline:none; 
+      font-size:14px; 
+      color:var(--text)
+    }
+    
+    .login-btn {
+      float:right; 
+      margin-top:12px; 
+      background:#354c9b; 
+      border-radius:14px; 
+      padding:10px 18px; 
+      border:none; 
+      color:white
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow:auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    
+    table.tasks-table {
+      width:100%; 
+      border-collapse:collapse; 
+      border-radius:10px; 
+      overflow:hidden; 
+      background:var(--white); 
+      box-shadow:0 8px 30px rgba(0,0,0,0.06)
+    }
+    
+    table.tasks-table thead {
+      background: linear-gradient(90deg,var(--accent),#5aa0ff); 
+      color:white
+    }
+    
+    table.tasks-table th, table.tasks-table td {
+      padding:10px 12px; 
+      text-align:left; 
+      border-bottom:1px solid rgba(0,0,0,0.04); 
+      vertical-align:middle; 
+      font-size:14px
+    }
+    
+    th.sortable {
+      cursor:pointer; 
+      user-select:none; 
+      position:relative
+    }
+    
+    th .sort-arrow {
+      font-size:12px; 
+      margin-left:8px
+    }
+
+    .badge {
+      display:inline-block; 
+      padding:4px 8px; 
+      border-radius:10px; 
+      font-size:12px; 
+      font-weight:700
+    }
+    
+    .badge.high {
+      background:rgba(255,80,80,0.12); 
+      color:#d9534f
+    }
+    
+    .badge.mid {
+      background:rgba(255,170,0,0.1); 
+      color:#b36b00
+    }
+    
+    .badge.low {
+      background:rgba(46,139,87,0.1); 
+      color:#2e8b57
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position:fixed; 
+      inset:0; 
+      background:rgba(0,0,0,0.45); 
+      display:flex; 
+      align-items:center; 
+      justify-content:center; 
+      z-index:200
+    }
+    
+    .modal {
+      width:100%; 
+      max-width:820px; 
+      background:var(--white); 
+      border-radius:12px; 
+      padding:16px; 
+      box-shadow:0 20px 60px rgba(0,0,0,0.22)
+    }
+    
+    .form-row {
+      display:flex; 
+      gap:8px; 
+      margin-bottom:8px
+    }
+    
+    .form-row> * {
+      flex:1
+    }
+    
+    .input, textarea, select {
+      width:100%; 
+      padding:8px 10px; 
+      border-radius:8px; 
+      border:1px solid rgba(0,0,0,0.08); 
+      outline:none; 
+      font-size:14px
+    }
+    
+    textarea {
+      min-height:100px
+    }
+
+    footer.app-footer {
+      background:rgba(61,67,132,0.95); 
+      color:white; 
+      font-size:13px; 
+      padding:14px 18px; 
+      display:flex; 
+      flex-wrap:wrap; 
+      justify-content:space-between; 
+      align-items:center; 
+      gap:8px; 
+      flex-shrink: 0;
+    }
+
+    /* Улучшенная адаптация для узких экранов */
+    @media (max-width: 900px) {
+      .sidebar {
+        display: none;
+      }
+      
+      main.app {
+        flex-direction: column;
+        gap: 16px;
+      }
+    }
+    
+    @media (max-width: 768px) {
+      header.app-header {
+        padding: 12px 16px;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      
+      .brand {
+        flex: 1;
+        min-width: 0;
+      }
+      
+      .brand h1 {
+        font-size: 16px;
+      }
+      
+      nav.main-nav {
+        display: none;
+      }
+      
+      .hamburger {
+        display: inline-block;
+      }
+      
+      .header-actions {
+        width: 100%;
+        order: 3;
+        margin-top: 8px;
+      }
+      
+      .header-actions input {
+        flex: 1;
+        min-width: 120px;
+      }
+    }
+    
+    @media (max-width: 480px) {
+      main.app {
+        padding: 12px;
+        gap: 12px;
+      }
+      
+      .brand h1 {
+        font-size: 14px;
+      }
+      
+      .logo {
+        width: 36px;
+        height: 36px;
+        font-size: 14px;
+      }
+      
+      .header-actions {
+        flex-direction: column;
+        gap: 8px;
+      }
+      
+      .header-actions input {
+        width: 100%;
+        order: -1;
+      }
+      
+      .btn {
+        padding: 10px 16px;
+        font-size: 14px;
+      }
+      
+      .card {
+        padding: 12px;
+      }
+      
+      .card h2 {
+        font-size: 18px;
+      }
+      
+      table.tasks-table {
+        min-width: 500px;
+      }
+      
+      table.tasks-table th, 
+      table.tasks-table td {
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      
+      /* Улучшения для главной страницы на узких экранах */
+      #page-home > div:first-child {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      
+      #page-home .card {
+        min-width: 100%;
+      }
+      
+      /* Улучшения для страницы задач */
+      #page-tasks > div:first-child {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      
+      #page-tasks > div:first-child > div:last-child {
+        width: 100%;
+        justify-content: space-between;
+      }
+      
+      #filterStatus, #filterPriority {
+        flex: 1;
+        min-width: 120px;
+      }
+      
+      /* Улучшения для модальных окон */
+      .modal {
+        margin: 0;
+        border-radius: 0;
+        height: 100vh;
+        max-width: none;
+      }
+      
+      .form-row {
+        flex-direction: column;
+      }
+      
+      /* Улучшения для подвала */
+      footer.app-footer {
+        flex-direction: column;
+        text-align: center;
+        gap: 12px;
+        padding: 16px 12px;
+      }
+      
+      footer.app-footer > div {
+        width: 100%;
+      }
+    }
+    
+    @media (max-width: 360px) {
+      .brand h1 {
+        font-size: 13px;
+      }
+      
+      .btn {
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+      
+      .header-actions {
+        gap: 6px;
+      }
+      
+      table.tasks-table {
+        min-width: 450px;
+      }
+    }
+
+    .muted {
+      color:var(--muted); 
+      font-size:13px
+    }
+    
+    .hidden {
+      display:none!important
+    }
+
+    .note { 
+      font-size:13px; 
+      color:#b95353; 
+      background:#fff6f6; 
+      padding:8px 10px; 
+      border-radius:8px; 
+      border:1px solid #ffdede; 
+    }
+    
+    /* Мобильное меню */
+    .mobile-menu {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(255,255,255,0.98);
+      backdrop-filter: blur(10px);
+      z-index: 100;
+      flex-direction: column;
+      padding: 80px 20px 20px;
+      box-sizing: border-box;
+    }
+    
+    .mobile-menu.active {
+      display: flex;
+    }
+    
+    .mobile-menu button {
+      background: transparent;
+      border: none;
+      padding: 16px;
+      font-size: 18px;
+      text-align: left;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+      cursor: pointer;
+      width: 100%;
+    }
+    
+    .close-menu {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: transparent;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 8px;
+    }
+    
+    .mobile-actions {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    .mobile-actions .btn {
+      width: 100%;
+      text-align: center;
+      justify-content: center;
+    }
+    
+    /* Компактный вид для таблиц на мобильных */
+    .mobile-table {
+      display: none;
+    }
+    
+    /* Расширение элементов плана по краям телефона */
+    @media (max-width: 480px) {
+      /* Расширяем карточки на главной странице */
+      #page-home .card {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем карточки задач на странице задач */
+      #page-tasks .card.light {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем таблицы на мобильных устройствах */
+      .table-wrap {
+        margin-left: -12px;
+        margin-right: -12px;
+        width: calc(100% + 24px);
+      }
+      
+      /* Расширяем мобильные карточки задач */
+      .task-card {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем карточки сотрудников */
+      #page-employees .card.light {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем карточки должностей */
+      #page-positions .card.light {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем карточки отчетов */
+      #page-reports .card.light {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем карточки новостей */
+      #page-news .card.light {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем карточки контактов */
+      #page-contacts .card.light {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      
+      /* Расширяем статистические карточки на странице отчетов */
+      #page-reports .card {
+        margin-left: -12px;
+        margin-right: -12px;
+        border-radius: 0;
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+    }
+    
+    @media (max-width: 480px) {
+      .table-wrap {
+        display: none;
+      }
+      
+      .mobile-table {
+        display: block;
+      }
+      
+      .task-card {
+        background: var(--white);
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      }
+      
+      .task-card-header {
+        display: flex;
+        justify-content: between;
+        align-items: flex-start;
+        margin-bottom: 8px;
+      }
+      
+      .task-id {
+        font-weight: bold;
+        color: var(--accent-dark);
+      }
+      
+      .task-title {
+        font-weight: bold;
+        margin-bottom: 4px;
+      }
+      
+      .task-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="app-header" id="header" style="display:none">
+    <div class="brand">
+      <div class="logo">T</div>
+      <div class="brand-text">
+        <h1>TFlow</h1>
+        <div class="muted" style="font-size:12px">Внутренний сервис задач</div>
+      </div>
+    </div>
+
+    <nav class="main-nav" id="topnav">
+      <button data-view="home" class="active">Главная</button>
+      <button data-view="tasks">Задачи</button>
+      <button data-view="employees">Сотрудники</button>
+      <button data-view="positions">Должности</button>
+      <button data-view="reports">Отчёты</button>
+      <button data-view="news">Новости</button>
+      <button data-view="contacts">Контакты</button>
+    </nav>
+
+    <div class="header-actions">
+      <input id="globalSearch" placeholder="Поиск..." style="padding:8px 10px; border-radius:8px; border:1px solid rgba(0,0,0,0.06)">
+      <button class="hamburger" id="hamburgerBtn" aria-label="Меню">☰</button>
+    </div>
+  </header>
+
+  <!-- Мобильное меню -->
+  <div class="mobile-menu" id="mobileMenu">
+    <button class="close-menu" id="closeMenu">✕</button>
+    <button data-view="home" class="mobile-nav-link">Главная</button>
+    <button data-view="tasks" class="mobile-nav-link">Задачи</button>
+    <button data-view="employees" class="mobile-nav-link">Сотрудники</button>
+    <button data-view="positions" class="mobile-nav-link">Должности</button>
+    <button data-view="reports" class="mobile-nav-link">Отчёты</button>
+    <button data-view="news" class="mobile-nav-link">Новости</button>
+    <button data-view="contacts" class="mobile-nav-link">Контакты</button>
+    
+    <div class="mobile-actions">
+      <button class="btn ghost" id="mobileAddUserBtn" style="display:none">Добавить пользователя</button>
+      <button class="btn" id="mobileLogoutBtn">Выйти</button>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <main id="root">
+    <!-- Login -->
+    <section id="view-login" class="login-wrapper">
+      <div class="login-box" role="dialog" aria-labelledby="loginTitle">
+        <h2 id="loginTitle">Авторизация</h2>
+        <form id="loginForm" onsubmit="return false;">
+          <label for="login">Логин</label>
+          <input type="text" id="login" placeholder="Введите логин" required />
+          <label for="password" style="margin-top:8px">Пароль</label>
+          <input type="password" id="password" placeholder="Введите пароль" required />
+          <div style="margin-top:12px; display:flex; align-items:center; gap:8px;">
+            <div style="flex:1" class="muted">Тестовый админ: <strong>admin</strong> / <strong>1234</strong></div>
+            <button type="submit" class="login-btn" id="doLogin">Войти</button>
+          </div>
+          <div id="loginError" class="muted" style="margin-top:10px;color:#ffefef;display:none"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- App -->
+    <section id="view-app" class="hidden" style="width:100%">
+      <div style="display:flex; gap:16px">
+        <aside class="sidebar" aria-label="Навигация">
+          <div class="section-title">Меню</div>
+          <a href="#" data-view="home" class="nav-link">Главная</a>
+          <a href="#" data-view="tasks" class="nav-link">Задачи</a>
+          <a href="#" data-view="employees" class="nav-link">Сотрудники</a>
+          <a href="#" data-view="positions" class="nav-link">Должности</a>
+          <a href="#" data-view="reports" class="nav-link">Отчёты</a>
+          <a href="#" data-view="news" class="nav-link">Новости</a>
+          <a href="#" data-view="contacts" class="nav-link">Контакты</a>
+          <div style="height:8px"></div>
+          <div class="muted" style="font-size:13px">ООО "Альтернатива Плюс"</div>
+          <div style="font-size:13px">Контакты: <a href="mailto:info@alt-plus.ru" style="color:white">info@alt-plus.ru</a></div>
+        </aside>
+
+        <div class="workspace" style="flex:1">
+          <!-- Home -->
+          <div id="page-home" class="card light view-page">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap: wrap; gap: 12px;">
+              <div style="min-width: 200px;"><h2>Добро пожаловать в TFlow</h2><div class="muted">Система для управления задачами сотрудников.</div></div>
+              <div style="display:flex; gap:8px"><button class="btn" id="createTaskBtnTop">Создать задачу</button></div>
+            </div>
+
+            <div style="display:flex; gap:12px; margin-top:12px; flex-wrap:wrap">
+              <div style="flex:1; min-width:220px" class="card"><h3 style="margin-top:0">Последние задачи</h3><div id="homeRecentTasks" class="muted">Загрузите задачи...</div></div>
+              <div style="flex:1; min-width:220px" class="card light"><h3 style="margin-top:0">Новости / Объявления</h3><div id="homeNews" class="muted">Загрузите новости...</div></div>
+            </div>
+          </div>
+
+          <!-- Tasks -->
+          <div id="page-tasks" class="card light view-page hidden">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap: wrap;">
+              <div style="min-width: 200px;"><h2>Задачи</h2><div class="muted">Кликните на заголовок столбца для сортировки. Поиск — по фамилии исполнителя.</div></div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap: wrap;">
+                <select id="filterStatus" class="input" style="max-width:160px">
+                  <option value="">Все статусы</option><option value="Новая">Новая</option><option value="В работе">В работе</option><option value="На проверке">На проверке</option><option value="Завершена">Завершена</option>
+                </select>
+                <select id="filterPriority" class="input" style="max-width:160px"><option value="">Все приоритеты</option><option value="Высокий">Высокий</option><option value="Средний">Средний</option><option value="Низкий">Низкий</option></select>
+                <button class="btn" id="createTaskBtn">Создать задачу</button>
+              </div>
+            </div>
+
+            <div style="margin-top:12px" class="table-wrap">
+              <table class="tasks-table" id="tasksTable" aria-describedby="tasksDesc">
+                <thead>
+                  <tr>
+                    <th class="sortable" data-col="id">№ <span class="sort-arrow"></span></th>
+                    <th class="sortable" data-col="title">Заголовок <span class="sort-arrow"></span></th>
+                    <th class="sortable" data-col="priority">Приоритет <span class="sort-arrow"></span></th>
+                    <th class="sortable" data-col="status">Статус <span class="sort-arrow"></span></th>
+                    <th class="sortable" data-col="assignee">Исполнитель <span class="sort-arrow"></span></th>
+                    <th class="sortable" data-col="due">Срок <span class="sort-arrow"></span></th>
+                    <th>Действия</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            
+            <!-- Мобильное отображение таблицы -->
+            <div class="mobile-table" id="mobileTasksTable"></div>
+          </div>
+
+          <!-- Остальные страницы остаются без изменений -->
+          <!-- Employees -->
+          <div id="page-employees" class="card light view-page hidden">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap: wrap; gap: 12px;">
+              <div style="min-width: 200px;"><h2>Сотрудники</h2><div class="muted">Список сотрудников.</div></div>
+              <div><button class="btn" id="createEmployeeBtn">Добавить сотрудника</button></div>
+            </div>
+            <div style="margin-top:12px" class="table-wrap">
+              <table class="tasks-table" id="employeesTable">
+                <thead><tr><th>ФИО</th><th>Должность</th><th>Контакты</th><th>Действия</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Positions -->
+          <div id="page-positions" class="card light view-page hidden">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap: wrap; gap: 12px;">
+              <div style="min-width: 200px;"><h2>Должности</h2><div class="muted">Управление должностями.</div></div>
+              <div><button class="btn" id="createPositionBtn">Добавить должность</button></div>
+            </div>
+            <div style="margin-top:12px" class="table-wrap">
+              <table class="tasks-table" id="positionsTable">
+                <thead><tr><th>Название</th><th>Описание</th><th>Действия</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Reports -->
+          <div id="page-reports" class="card light view-page hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap: wrap; gap: 12px;">
+              <div style="min-width: 200px;"><h2>Отчёты</h2><div class="muted">Статистика и экспорт в Excel</div></div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap: wrap;">
+                <button class="btn ghost" id="exportExcel">Экспорт в Excel</button>
+             
+              </div>
+            </div>
+            <div style="display:flex; gap:12px; margin-top:12px; flex-wrap:wrap">
+              <div class="card" style="flex:1;min-width:160px"><h3>Всего задач</h3><div id="statTotal" style="font-size:24px;font-weight:800">0</div></div>
+              <div class="card" style="flex:1;min-width:160px"><h3>Выполнено</h3><div id="statDone" style="font-size:24px;font-weight:800">0</div></div>
+              <div class="card" style="flex:1;min-width:160px"><h3>Просрочено</h3><div id="statOverdue" style="font-size:24px;font-weight:800;color:#d9534f">0</div></div>
+            </div>
+            <div style="margin-top:12px"><h3 style="margin-bottom:8px">Выполнение по сотрудникам</h3><div id="reportEmployees" class="muted">График (демо)</div></div>
+          </div>
+
+          <!-- News -->
+          <div id="page-news" class="card light view-page hidden">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap: wrap; gap: 12px;">
+              <div style="min-width: 200px;"><h2>Новости</h2><div class="muted">Объявления от руководства.</div></div>
+              <div><button class="btn" id="createNewsBtn">Добавить новость</button></div>
+            </div>
+            <div id="newsList" style="margin-top:12px"></div>
+          </div>
+
+          <!-- Contacts -->
+          <div id="page-contacts" class="card light view-page hidden">
+            <h2>Контакты / Справка</h2>
+            <div style="margin-top:8px">
+              <p>Связаться: <a href="mailto:info@alt-plus.ru">info@alt-plus.ru</a></p>
+              <h3>Форма обратной связи</h3>
+              <form id="feedbackForm" onsubmit="return false;">
+                <div class="form-row">
+                  <input class="input" id="fbName" placeholder="Ваше имя">
+                  <input class="input" id="fbEmail" placeholder="Email">
+                </div>
+                <div><textarea id="fbText" class="input" placeholder="Сообщение"></textarea></div>
+                <div style="margin-top:8px;text-align:right"><button class="btn" id="sendFeedback">Отправить</button></div>
+              </form>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div>ООО "Альтернатива Плюс"</div>
+    <div>Контакты: <a href="mailto:info@alt-plus.ru">info@alt-plus.ru</a></div>
+    <div><a href="#">Справка</a></div>
+    <div><a href="#">Политика конфиденциальности</a></div>
+  </footer>
+
+  <div id="modals"></div>
+
+  <!-- Libraries (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+ <script>
+    // Исправленный код JavaScript
+    // Добавляем функциональность мобильного меню
+    const hamburgerBtn = document.getElementById('hamburgerBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    const closeMenu = document.getElementById('closeMenu');
+    const mobileNavLinks = document.querySelectorAll('.mobile-nav-link');
+    const mobileAddUserBtn = document.getElementById('mobileAddUserBtn');
+    const mobileLogoutBtn = document.getElementById('mobileLogoutBtn');
+    
+    hamburgerBtn.addEventListener('click', () => {
+      mobileMenu.classList.add('active');
+    });
+    
+    closeMenu.addEventListener('click', () => {
+      mobileMenu.classList.remove('active');
+    });
+    
+    mobileNavLinks.forEach(link => {
+      link.addEventListener('click', () => {
+        mobileMenu.classList.remove('active');
+        const view = link.getAttribute('data-view');
+        renderCurrentPage(view);
+      });
+    });
+
+    // Обработчики для кнопок в мобильном меню
+    mobileAddUserBtn.addEventListener('click', () => {
+      mobileMenu.classList.remove('active');
+      openAddUserModal();
+    });
+    
+    mobileLogoutBtn.addEventListener('click', () => {
+      mobileMenu.classList.remove('active');
+      // Вызываем функцию выхода
+      CURRENT_USER = null; 
+      document.getElementById('view-login').classList.remove('hidden'); 
+      document.getElementById('view-app').classList.add('hidden'); 
+      document.getElementById('header').style.display = 'none'; 
+      document.getElementById('password').value = ''; 
+    });
+
+    /* ---------- Storage & initial data ---------- */
+    const STORAGE_KEY = 'tflow-full-v1';
+    function defaultData(){
+      return {
+        users:[ {id:1, login:'admin', password:'1234', role:'admin', name:'Администратор'}, {id:2, login:'user1', password:'1234', role:'user', name:'Пользователь Демо'} ],
+        tasks:[
+          {id:1, title:'Подготовить смету для дома', desc:'Собрать смету на материалы', priority:'Высокий', status:'Новая', assignee:'Иванов И.И.', created:'2025-09-01', due:'2025-11-15'},
+          {id:2, title:'Проверить бетонную смесь', desc:'Контроль качества', priority:'Средний', status:'В работе', assignee:'Петров П.П.', created:'2025-10-05', due:'2025-11-20'},
+          {id:3, title:'Согласовать проект КП', desc:'Уточнить у менеджера требования', priority:'Низкий', status:'На проверке', assignee:'Сидорова С.С.', created:'2025-10-01', due:'2025-12-01'}
+        ],
+        employees:[
+          {id:1, name:'Иванов И.И.', position:'Инженер', contact:'ivanov@example.com'},
+          {id:2, name:'Петров П.П.', position:'Прораб', contact:'petrov@example.com'},
+          {id:3, name:'Сидорова С.С.', position:'Менеджер', contact:'sidorova@example.com'}
+        ],
+        positions:[
+          {id:1, name:'Инженер', desc:'Проектная документация'},
+          {id:2, name:'Прораб', desc:'Организация работ'},
+          {id:3, name:'Менеджер', desc:'Работа с клиентами'}
+        ],
+        news:[
+          {id:1, title:'Обновление процедур безопасности', date:'2025-10-10', text:'Просим ознакомиться.'},
+          {id:2, title:'Обед суббота', date:'2025-10-20', text:'Корпоративный обед.'}
+        ]
+      };
+    }
+    
+    function loadData(){ 
+      const raw = localStorage.getItem(STORAGE_KEY); 
+      if(!raw){ 
+        const d=defaultData(); 
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); 
+        return d;
+      } 
+      try{
+        return JSON.parse(raw);
+      }catch(e){ 
+        const d=defaultData(); 
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); 
+        return d; 
+      } 
+    }
+    
+    function saveData(){ 
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA)); 
+    }
+
+    let DATA = loadData();
+    let CURRENT_USER = null;
+    let sortState = {col:'id', dir:'desc'};
+
+    /* ---------- Elements ---------- */
+    const loginForm = document.getElementById('loginForm'), 
+          doLogin = document.getElementById('doLogin'),
+          loginError = document.getElementById('loginError'), 
+          header = document.getElementById('header'),
+          viewLogin = document.getElementById('view-login'),
+          viewApp = document.getElementById('view-app'), 
+          navButtons = Array.from(document.querySelectorAll('[data-view]')),
+          sidebarLinks = Array.from(document.querySelectorAll('.nav-link')), 
+          pages = Array.from(document.querySelectorAll('.view-page')),
+          globalSearch = document.getElementById('globalSearch'), 
+          modals = document.getElementById('modals');
+
+    /* ---------- Login ---------- */
+    loginForm.addEventListener('submit', e=>{ 
+      e.preventDefault(); 
+      attemptLogin(); 
+    });
+    
+    doLogin.addEventListener('click', attemptLogin);
+
+    function attemptLogin(){
+      const l = document.getElementById('login').value.trim();
+      const p = document.getElementById('password').value.trim();
+      if(!l||!p){ 
+        showLoginError('Введите логин и пароль'); 
+        return; 
+      }
+      const u = DATA.users.find(x=> x.login === l && x.password === p);
+      if(!u){ 
+        showLoginError('Неверный логин или пароль'); 
+        return; 
+      }
+      CURRENT_USER = {id:u.id, login:u.login, role:u.role, name:u.name||u.login};
+      onLoginSuccess();
+    }
+    
+    function showLoginError(msg){ 
+      loginError.style.display='block'; 
+      loginError.textContent=msg; 
+      setTimeout(()=>loginError.style.display='none',3500); 
+    }
+    
+    function onLoginSuccess(){
+      viewLogin.classList.add('hidden'); 
+      viewApp.classList.remove('hidden'); 
+      header.style.display='flex';
+      mobileAddUserBtn.style.display = (CURRENT_USER.role === 'admin') ? 'block' : 'none';
+      applyPermissions(); 
+      renderCurrentPage('home');
+    }
+
+    /* ---------- Nav ---------- */
+    navButtons.forEach(btn=> btn.addEventListener('click', ()=> renderCurrentPage(btn.getAttribute('data-view'))));
+    sidebarLinks.forEach(link=> link.addEventListener('click', e=>{ 
+      e.preventDefault(); 
+      renderCurrentPage(link.getAttribute('data-view')); 
+    }));
+    
+    function clearActiveNav(){ 
+      document.querySelectorAll('.main-nav button').forEach(b=>b.classList.remove('active')); 
+      document.querySelectorAll('.nav-link').forEach(a=>a.classList.remove('active')); 
+    }
+    
+    function renderCurrentPage(view){
+      pages.forEach(p=> p.classList.add('hidden')); 
+      clearActiveNav();
+      const topBtn = document.querySelector('.main-nav button[data-view="'+view+'"]'); 
+      if(topBtn) topBtn.classList.add('active');
+      const sideBtn = document.querySelector('.nav-link[data-view="'+view+'"]'); 
+      if(sideBtn) sideBtn.classList.add('active');
+      const page = document.getElementById('page-'+view); 
+      if(page) page.classList.remove('hidden');
+      if(view==='home') renderHome();
+      if(view==='tasks') renderTasksTable();
+      if(view==='employees') renderEmployeesTable();
+      if(view==='positions') renderPositions();
+      if(view==='reports') renderReports();
+      if(view==='news') renderNews();
+    }
+
+    /* ---------- Permissions ---------- */
+    function applyPermissions(){
+      const isAdmin = CURRENT_USER && CURRENT_USER.role === 'admin';
+      document.getElementById('createTaskBtn').style.display = isAdmin ? 'inline-block' : 'none';
+      document.getElementById('createTaskBtnTop').style.display = isAdmin ? 'inline-block' : 'none';
+      document.getElementById('createEmployeeBtn').style.display = isAdmin ? 'inline-block' : 'none';
+      document.getElementById('createPositionBtn').style.display = isAdmin ? 'inline-block' : 'none';
+      document.getElementById('createNewsBtn').style.display = isAdmin ? 'inline-block' : 'none';
+      mobileAddUserBtn.style.display = isAdmin ? 'block' : 'none';
+    }
+
+    /* ---------- Helpers ---------- */
+    function escapeHTML(s){ 
+      if(s==null) return ''; 
+      return String(s).replace(/[&<>"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); 
+    }
+    
+    function priorityBadge(p){ 
+      if(!p) return '<span class="badge low">—</span>'; 
+      if(p.toLowerCase().includes('высок')) return '<span class="badge high">Высокий</span>'; 
+      if(p.toLowerCase().includes('сред')) return '<span class="badge mid">Средний</span>'; 
+      return '<span class="badge low">Низкий</span>'; 
+    }
+    
+    function statusLabel(s){ 
+      return '<span class="muted">'+escapeHTML(s||'—')+'</span>'; 
+    }
+
+    /* ---------- Tasks logic ---------- */
+    const tasksTableBody = document.querySelector('#tasksTable tbody');
+    const filterStatus = document.getElementById('filterStatus'), 
+          filterPriority = document.getElementById('filterPriority'),
+          createTaskBtn = document.getElementById('createTaskBtn'), 
+          createTaskBtnTop = document.getElementById('createTaskBtnTop');
+
+    document.querySelectorAll('th.sortable').forEach(th=>{
+      th.addEventListener('click', ()=>{
+        const col = th.getAttribute('data-col');
+        if(sortState.col === col) sortState.dir = (sortState.dir==='asc') ? 'desc' : 'asc';
+        else { sortState.col = col; sortState.dir = 'asc'; }
+        updateSortArrows(); renderTasksTable();
+      });
+    });
+    
+    function updateSortArrows(){ 
+      document.querySelectorAll('th.sortable').forEach(th=>{ 
+        const arrow = th.querySelector('.sort-arrow'); 
+        const col = th.getAttribute('data-col'); 
+        arrow.textContent = (sortState.col===col) ? (sortState.dir==='asc' ? '↑' : '↓') : ''; 
+      }); 
+    }
+
+    filterStatus.addEventListener('change', renderTasksTable);
+    filterPriority.addEventListener('change', renderTasksTable);
+    createTaskBtn.addEventListener('click', ()=> openTaskModal());
+    createTaskBtnTop.addEventListener('click', ()=> { 
+      renderCurrentPage('tasks'); 
+      setTimeout(()=> openTaskModal(), 200); 
+    });
+    globalSearch.addEventListener('input', renderTasksTable);
+
+    function surnameMatch(assignee, q){
+      if(!assignee) return false;
+      const parts = assignee.split(/\s+/);
+      const surname = parts.length ? parts[0].toLowerCase() : assignee.toLowerCase();
+      return surname.includes(q) || assignee.toLowerCase().includes(q);
+    }
+
+    function renderTasksTable(){
+      const q = (globalSearch.value || '').trim().toLowerCase();
+      const statusF = filterStatus.value, prF = filterPriority.value;
+      tasksTableBody.innerHTML = '';
+      let tasks = (DATA.tasks||[]).slice();
+      tasks = tasks.filter(t=>{
+        if(statusF && t.status !== statusF) return false;
+        if(prF && t.priority !== prF) return false;
+        if(q){
+          if(t.assignee && surnameMatch(t.assignee, q)) return true;
+          if(t.title && t.title.toLowerCase().includes(q)) return true;
+          if(t.desc && t.desc.toLowerCase().includes(q)) return true;
+          return false;
+        }
+        return true;
+      });
+
+      tasks.sort((a,b)=> compareBySort(a,b, sortState.col, sortState.dir));
+
+      // Обновляем мобильное представление
+      updateMobileTasksTable(tasks);
+
+      tasks.forEach(t=>{
+        const isAdmin = CURRENT_USER && CURRENT_USER.role === 'admin';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${t.id}</td>
+          <td><strong>${escapeHTML(t.title)}</strong><div class="muted" style="font-size:12px">${escapeHTML(t.desc||'')}</div></td>
+          <td>${priorityBadge(t.priority)}</td>
+          <td>${statusLabel(t.status)}</td>
+          <td>${escapeHTML(t.assignee||'—')}</td>
+          <td>${escapeHTML(t.due||'—')}</td>
+          <td>
+            <button class="btn ghost" data-act="view" data-id="${t.id}">Открыть</button>
+            ${isAdmin ? `<button class="btn" data-act="edit" data-id="${t.id}">Редактировать</button>` : ''}
+          </td>`;
+        tasksTableBody.appendChild(tr);
+      });
+
+      tasksTableBody.querySelectorAll('button[data-act]').forEach(b=>{ 
+        b.addEventListener('click', ()=>{ 
+          const id = parseInt(b.getAttribute('data-id')); 
+          const act = b.getAttribute('data-act'); 
+          if(act==='view') openTaskModal(id, true); 
+          if(act==='edit') openTaskModal(id, false); 
+        }); 
+      });
+      updateSortArrows();
+    }
+
+    function updateMobileTasksTable(tasks) {
+      const mobileTable = document.getElementById('mobileTasksTable');
+      mobileTable.innerHTML = '';
+      
+      tasks.forEach(t => {
+        const card = document.createElement('div');
+        card.className = 'task-card';
+        card.innerHTML = `
+          <div class="task-card-header">
+            <div class="task-id">#${t.id}</div>
+            <div class="task-actions">
+              <button class="btn ghost small" data-act="view" data-id="${t.id}">Открыть</button>
+              ${CURRENT_USER && CURRENT_USER.role === 'admin' ? 
+                `<button class="btn small" data-act="edit" data-id="${t.id}">Ред.</button>` : ''}
+            </div>
+          </div>
+          <div class="task-title">${escapeHTML(t.title)}</div>
+          <div class="task-meta">
+            <span>${priorityBadge(t.priority)}</span>
+            <span>${statusLabel(t.status)}</span>
+            <span>${escapeHTML(t.assignee||'—')}</span>
+            <span>${escapeHTML(t.due||'—')}</span>
+          </div>
+        `;
+        mobileTable.appendChild(card);
+      });
+      
+      mobileTable.querySelectorAll('button[data-act]').forEach(b=>{ 
+        b.addEventListener('click', ()=>{ 
+          const id = parseInt(b.getAttribute('data-id')); 
+          const act = b.getAttribute('data-act'); 
+          if(act==='view') openTaskModal(id, true); 
+          if(act==='edit') openTaskModal(id, false); 
+        }); 
+      });
+    }
+
+    function compareBySort(a,b,col,dir){
+      const va = (a[col] || '').toString().toLowerCase();
+      const vb = (b[col] || '').toString().toLowerCase();
+      let res = 0;
+      if(col==='id') res = (a.id||0) - (b.id||0);
+      else if(col==='due'){ 
+        const da = a.due ? new Date(a.due) : new Date(8640000000000000); 
+        const db = b.due ? new Date(b.due) : new Date(8640000000000000); 
+        res = da - db; 
+      }
+      else if(col==='priority'){ 
+        const map = {'высокий':3,'средний':2,'низкий':1}; 
+        res = (map[va]||0) - (map[vb]||0); 
+      }
+      else res = va.localeCompare(vb);
+      return dir === 'asc' ? res : -res;
+    }
+
+    /* ---------- Task modal ---------- */
+    function openTaskModal(id=null, readOnly=false){
+      const task = id ? DATA.tasks.find(t=>t.id===id) : null;
+      const modal = document.createElement('div'); 
+      modal.className='modal-backdrop';
+      modal.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true">
+          <h3>${task ? escapeHTML(task.title) : 'Создать задачу'}</h3>
+          <div style="margin-top:8px">
+            <div class="form-row">
+              <input class="input" id="mTitle" placeholder="Заголовок" ${readOnly?'disabled':''} value="${task?escapeHTML(task.title):''}">
+              <select id="mPriority" class="input" ${readOnly?'disabled':''}><option>Высокий</option><option>Средний</option><option>Низкий</option></select>
+            </div>
+            <div class="form-row">
+              <select id="mStatus" class="input" ${readOnly?'disabled':''}><option>Новая</option><option>В работе</option><option>На проверке</option><option>Завершена</option></select>
+              <select id="mAssignee" class="input" ${readOnly?'disabled':''}></select>
+            </div>
+            <div style="margin-top:8px"><textarea id="mDesc" class="input" placeholder="Описание" ${readOnly?'disabled':''}>${task?escapeHTML(task.desc||'') : ''}</textarea></div>
+            <div class="form-row" style="margin-top:8px">
+              <input type="date" id="mDue" class="input" ${readOnly?'disabled':''} value="${task?escapeHTML(task.due||''):''}">
+              <input class="input" id="mCreated" disabled value="${task?escapeHTML(task.created||''): (new Date()).toISOString().slice(0,10)}">
+            </div>
+            <div style="text-align:right; margin-top:8px">
+              ${readOnly ? '<button class="btn" id="closeModal">Закрыть</button>' : `<button class="btn ghost" id="deleteTaskBtn">Удалить</button><button class="btn" id="saveTaskBtn">${task? 'Сохранить':'Создать'}</button>`}
+            </div>
+          </div>
+        </div>
+      `;
+      modals.appendChild(modal);
+      const assigneeSelect = modal.querySelector('#mAssignee');
+      (DATA.employees || []).forEach(emp=>{ 
+        const opt = document.createElement('option'); 
+        opt.value = emp.name; 
+        opt.textContent = emp.name; 
+        if(task && task.assignee === emp.name) opt.selected = true; 
+        assigneeSelect.appendChild(opt); 
+      });
+      if(task){ 
+        modal.querySelector('#mPriority').value = task.priority || 'Средний'; 
+        modal.querySelector('#mStatus').value = task.status || 'Новая'; 
+      }
+      modal.querySelector('#closeModal')?.addEventListener('click', ()=> modal.remove());
+      modal.querySelector('#saveTaskBtn')?.addEventListener('click', ()=>{
+        const title = modal.querySelector('#mTitle').value.trim(), 
+              desc = modal.querySelector('#mDesc').value.trim();
+        const priority = modal.querySelector('#mPriority').value, 
+              status = modal.querySelector('#mStatus').value, 
+              assignee = modal.querySelector('#mAssignee').value, 
+              due = modal.querySelector('#mDue').value;
+        if(!title){ alert('Введите заголовок'); return; }
+        if(task){ 
+          task.title = title; 
+          task.desc = desc; 
+          task.priority = priority; 
+          task.status = status; 
+          task.assignee = assignee; 
+          task.due = due; 
+        }
+        else { 
+          const nid = (DATA.tasks.reduce((s,t)=>Math.max(s,t.id),0)||0)+1; 
+          const created = new Date().toISOString().slice(0,10); 
+          DATA.tasks.push({id:nid, title, desc, priority, status, assignee, created, due}); 
+        }
+        saveData(); 
+        modal.remove(); 
+        renderTasksTable(); 
+        renderHome(); 
+        renderReports();
+      });
+      modal.querySelector('#deleteTaskBtn')?.addEventListener('click', ()=>{ 
+        if(!task) return; 
+        if(!confirm('Удалить задачу?')) return; 
+        DATA.tasks = DATA.tasks.filter(t=>t.id !== task.id); 
+        saveData(); 
+        modal.remove(); 
+        renderTasksTable(); 
+        renderHome(); 
+        renderReports(); 
+      });
+    }
+
+    /* ---------- Employees / Positions / News ---------- */
+    const employeesTable = document.querySelector('#employeesTable tbody');
+    const createEmployeeBtn = document.getElementById('createEmployeeBtn');
+    createEmployeeBtn.addEventListener('click', ()=> openEmployeeModal());
+
+    function renderEmployeesTable(){
+      employeesTable.innerHTML = '';
+      const q = (globalSearch.value || '').toLowerCase();
+      (DATA.employees || []).forEach(emp=>{
+        if(q && !(emp.name.toLowerCase().includes(q) || (emp.position||'').toLowerCase().includes(q))) return;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHTML(emp.name)}</td><td>${escapeHTML(emp.position)}</td><td>${escapeHTML(emp.contact)}</td><td>${CURRENT_USER && CURRENT_USER.role==='admin' ? `<button class="btn ghost" data-id="${emp.id}" data-act="edit">Редактировать</button><button class="btn" data-id="${emp.id}" data-act="del">Удалить</button>` : ''}</td>`;
+        employeesTable.appendChild(tr);
+      });
+      employeesTable.querySelectorAll('button[data-act]').forEach(b=>{ 
+        b.addEventListener('click', ()=>{ 
+          const id=parseInt(b.getAttribute('data-id')); 
+          const act=b.getAttribute('data-act'); 
+          if(act==='edit') openEmployeeModal(id); 
+          if(act==='del'){ 
+            if(confirm('Удалить сотрудника?')){ 
+              DATA.employees = DATA.employees.filter(e=>e.id!==id); 
+              saveData(); 
+              renderEmployeesTable(); 
+              renderTasksTable(); 
+            } 
+          } 
+        }); 
+      });
+    }
+
+    function openEmployeeModal(id=null){
+      const emp = id ? DATA.employees.find(e=>e.id===id) : null;
+      const modal = document.createElement('div'); modal.className='modal-backdrop';
+      modal.innerHTML = `<div class="modal"><h3>${emp? 'Редактировать сотрудника' : 'Добавить сотрудника'}</h3><div style="margin-top:8px"><div class="form-row"><input id="eName" class="input" placeholder="ФИО" value="${emp?escapeHTML(emp.name):''}"><input id="eContact" class="input" placeholder="Email / телефон" value="${emp?escapeHTML(emp.contact):''}"></div><div style="margin-top:8px"><select id="ePosition" class="input"></select></div><div style="text-align:right; margin-top:8px">${emp? '<button class="btn ghost" id="removeEmp">Удалить</button>':''}<button class="btn" id="saveEmp">${emp? 'Сохранить':'Создать'}</button></div></div></div>`;
+      modals.appendChild(modal);
+      const posSelect = modal.querySelector('#ePosition'); 
+      (DATA.positions || []).forEach(p=>{ 
+        const opt = document.createElement('option'); 
+        opt.value=p.name; 
+        opt.textContent=p.name; 
+        if(emp && emp.position===p.name) opt.selected=true; 
+        posSelect.appendChild(opt); 
+      });
+      modal.querySelector('#saveEmp').addEventListener('click', ()=>{ 
+        const name = modal.querySelector('#eName').value.trim(), 
+              contact = modal.querySelector('#eContact').value.trim(), 
+              position = modal.querySelector('#ePosition').value; 
+        if(!name){ alert('Введите имя'); return; } 
+        if(emp){ 
+          emp.name=name; 
+          emp.contact=contact; 
+          emp.position=position; 
+        } else { 
+          const nid=(DATA.employees.reduce((s,e)=>Math.max(s,e.id),0)||0)+1; 
+          DATA.employees.push({id:nid, name, position, contact}); 
+        } 
+        saveData(); 
+        modal.remove(); 
+        renderEmployeesTable(); 
+        renderTasksTable(); 
+      });
+      modal.querySelector('#removeEmp')?.addEventListener('click', ()=>{ 
+        if(!confirm('Удалить сотрудника?')) return; 
+        DATA.employees = DATA.employees.filter(e=>e.id!==emp.id); 
+        saveData(); 
+        modal.remove(); 
+        renderEmployeesTable(); 
+        renderTasksTable(); 
+      });
+    }
+
+    const positionsTable = document.querySelector('#positionsTable tbody');
+    const createPositionBtn = document.getElementById('createPositionBtn');
+    createPositionBtn.addEventListener('click', ()=> openPositionModal());
+
+    function renderPositions(){
+      positionsTable.innerHTML = '';
+      (DATA.positions || []).forEach(p=>{ 
+        const tr=document.createElement('tr'); 
+        tr.innerHTML = `<td>${escapeHTML(p.name)}</td><td>${escapeHTML(p.desc)}</td><td>${CURRENT_USER&&CURRENT_USER.role==='admin'? `<button class="btn ghost" data-id="${p.id}" data-act="edit">Редактировать</button><button class="btn" data-id="${p.id}" data-act="del">Удалить</button>` : ''}</td>`; 
+        positionsTable.appendChild(tr); 
+      });
+      positionsTable.querySelectorAll('button[data-act]').forEach(b=>{ 
+        b.addEventListener('click', ()=>{ 
+          const id=parseInt(b.getAttribute('data-id')), 
+                act=b.getAttribute('data-act'); 
+          if(act==='edit') openPositionModal(id); 
+          if(act==='del'){ 
+            if(confirm('Удалить должность?')){ 
+              DATA.positions = DATA.positions.filter(x=>x.id!==id); 
+              saveData(); 
+              renderPositions(); 
+            } 
+          } 
+        }); 
+      });
+    }
+
+    function openPositionModal(id=null){
+      const pos = id ? DATA.positions.find(p=>p.id===id) : null;
+      const modal = document.createElement('div'); modal.className='modal-backdrop';
+      modal.innerHTML = `<div class="modal"><h3>${pos? 'Редактировать должность' : 'Добавить должность'}</h3><div style="margin-top:8px"><input id="pName" class="input" placeholder="Название" value="${pos?escapeHTML(pos.name):''}"><textarea id="pDesc" class="input" placeholder="Описание">${pos?escapeHTML(pos.desc):''}</textarea><div style="text-align:right; margin-top:8px">${pos? '<button class="btn ghost" id="removePos">Удалить</button>':''}<button class="btn" id="savePos">${pos? 'Сохранить':'Создать'}</button></div></div></div>`;
+      modals.appendChild(modal);
+      modal.querySelector('#savePos').addEventListener('click', ()=>{ 
+        const name=modal.querySelector('#pName').value.trim(), 
+              desc=modal.querySelector('#pDesc').value.trim(); 
+        if(!name){alert('Введите название'); return;} 
+        if(pos){ 
+          pos.name=name; 
+          pos.desc=desc; 
+        } else { 
+          const nid=(DATA.positions.reduce((s,p)=>Math.max(s,p.id),0)||0)+1; 
+          DATA.positions.push({id:nid,name,desc}); 
+        } 
+        saveData(); 
+        modal.remove(); 
+        renderPositions(); 
+        renderEmployeesTable(); 
+      });
+      modal.querySelector('#removePos')?.addEventListener('click', ()=>{ 
+        if(!confirm('Удалить должность?')) return; 
+        DATA.positions = DATA.positions.filter(x=>x.id!==pos.id); 
+        saveData(); 
+        modal.remove(); 
+        renderPositions(); 
+      });
+    }
+
+    const newsList = document.getElementById('newsList');
+    document.getElementById('createNewsBtn').addEventListener('click', ()=> openNewsModal());
+    
+    function renderNews(){ 
+      newsList.innerHTML=''; 
+      (DATA.news||[]).slice().sort((a,b)=>b.id-a.id).forEach(n=>{ 
+        const card=document.createElement('div'); 
+        card.className='card light'; 
+        card.style.marginBottom='10px'; 
+        card.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>${escapeHTML(n.title)}</strong><div class="muted">${escapeHTML(n.date)}</div></div><div class="flex">${CURRENT_USER && CURRENT_USER.role==='admin' ? `<button class="btn ghost" data-id="${n.id}" data-act="edit">Редактировать</button><button class="btn" data-id="${n.id}" data-act="del">Удалить</button>` : ''}</div></div><div style="margin-top:8px">${escapeHTML(n.text)}</div>`; 
+        newsList.appendChild(card); 
+      }); 
+      newsList.querySelectorAll('button[data-act]').forEach(b=>{ 
+        b.addEventListener('click', ()=>{ 
+          const id=parseInt(b.getAttribute('data-id')), 
+                act=b.getAttribute('data-act'); 
+          if(act==='edit') openNewsModal(id); 
+          if(act==='del'){ 
+            if(confirm('Удалить новость?')){ 
+              DATA.news = DATA.news.filter(x=>x.id!==id); 
+              saveData(); 
+              renderNews(); 
+            } 
+          } 
+        }); 
+      }); 
+    }
+    
+    function openNewsModal(id=null){ 
+      const n = id ? DATA.news.find(x=>x.id===id) : null; 
+      const modal=document.createElement('div'); 
+      modal.className='modal-backdrop'; 
+      modal.innerHTML=`<div class="modal"><h3>${n? 'Редактировать новость':'Создать новость'}</h3><div style="margin-top:8px"><input id="nTitle" class="input" placeholder="Заголовок" value="${n?escapeHTML(n.title):''}"><input id="nDate" type="date" class="input" value="${n?escapeHTML(n.date):'' || new Date().toISOString().slice(0,10)}"><textarea id="nText" class="input" placeholder="Текст">${n?escapeHTML(n.text):''}</textarea><div style="text-align:right;margin-top:8px">${n? '<button class="btn ghost" id="removeNews">Удалить</button>':''}<button class="btn" id="saveNews">${n? 'Сохранить':'Создать'}</button></div></div></div>`; 
+      modals.appendChild(modal); 
+      modal.querySelector('#saveNews').addEventListener('click', ()=>{ 
+        const title=modal.querySelector('#nTitle').value.trim(), 
+              date=modal.querySelector('#nDate').value, 
+              text=modal.querySelector('#nText').value.trim(); 
+        if(!title){alert('Введите заголовок'); return;} 
+        if(n){ 
+          n.title=title; 
+          n.date=date; 
+          n.text=text; 
+        } else { 
+          const nid=(DATA.news.reduce((s,x)=>Math.max(s,x.id),0)||0)+1; 
+          DATA.news.push({id:nid,title,date,text}); 
+        } 
+        saveData(); 
+        modal.remove(); 
+        renderNews(); 
+        renderHome(); 
+      }); 
+      modal.querySelector('#removeNews')?.addEventListener('click', ()=>{ 
+        if(confirm('Удалить новость?')){ 
+          DATA.news = DATA.news.filter(x=>x.id!==n.id); 
+          saveData(); 
+          modal.remove(); 
+          renderNews(); 
+        } 
+      }); 
+    }
+
+    /* ---------- Home & Reports ---------- */
+    function renderHome(){ 
+      const recent=(DATA.tasks||[]).slice().sort((a,b)=>b.id-a.id).slice(0,4); 
+      const homeRecent=document.getElementById('homeRecentTasks'); 
+      if(!recent.length) homeRecent.textContent='Задач нет'; 
+      else homeRecent.innerHTML = recent.map(t=> `<div style="margin-bottom:8px"><strong>${escapeHTML(t.title)}</strong><div class="muted">${escapeHTML(t.assignee||'—')} • ${escapeHTML(t.status)} • ${escapeHTML(t.due||'—')}</div></div>`).join(''); 
+      const homeNewsEl=document.getElementById('homeNews'); 
+      if(DATA.news && DATA.news.length) homeNewsEl.innerHTML = DATA.news.slice().sort((a,b)=>b.id-a.id).slice(0,3).map(n=>`<div style="margin-bottom:8px"><strong>${escapeHTML(n.title)}</strong><div class="muted">${escapeHTML(n.date)}</div></div>`).join(''); 
+      else homeNewsEl.textContent='Новостей нет'; 
+    }
+    
+    function renderReports(){ 
+      const total = DATA.tasks.length; 
+      const done = DATA.tasks.filter(t=>t.status==='Завершена').length; 
+      const overdue = DATA.tasks.filter(t=>{ 
+        if(!t.due) return false; 
+        const due = new Date(t.due); 
+        const now = new Date(); 
+        return t.status !== 'Завершена' && due < now; 
+      }).length; 
+      document.getElementById('statTotal').textContent = total; 
+      document.getElementById('statDone').textContent = done; 
+      document.getElementById('statOverdue').textContent = overdue; 
+      const empDiv = document.getElementById('reportEmployees'); 
+      const byEmp = {}; 
+      (DATA.employees||[]).forEach(e=>byEmp[e.name]=0); 
+      DATA.tasks.forEach(t=>{ 
+        if(t.assignee) byEmp[t.assignee] = (byEmp[t.assignee]||0) + (t.status === 'Завершена' ? 1 : 0); 
+      }); 
+      empDiv.innerHTML = Object.keys(byEmp).map(k=> `<div style="margin-bottom:6px"><strong>${escapeHTML(k)}</strong>: ${byEmp[k]} выполнено</div>`).join('') || '<div class="muted">Нет данных</div>'; 
+    }
+
+    /* ---------- EXPORT: Excel + PDF ---------- */
+    document.getElementById('exportExcel').addEventListener('click', exportExcel);
+    document.getElementById('exportPDF').addEventListener('click', exportPDF);
+
+    function exportExcel(){
+      try{
+        const wb = XLSX.utils.book_new();
+        const tasks = DATA.tasks.map(t=> ({
+          ID:t.id, 
+          Заголовок:t.title, 
+          Описание:t.desc, 
+          Приоритет:t.priority, 
+          Статус:t.status, 
+          Исполнитель:t.assignee, 
+          Создано:t.created, 
+          Срок:t.due
+        }));
+        const ws = XLSX.utils.json_to_sheet(tasks); 
+        XLSX.utils.book_append_sheet(wb, ws, 'Задачи');
+        
+        const stats = [
+          {metric:'Всего задач', value: DATA.tasks.length}, 
+          {metric:'Выполнено', value: DATA.tasks.filter(t=>t.status==='Завершена').length}, 
+          {metric:'Просрочено', value: DATA.tasks.filter(t=>{ 
+            if(!t.due) return false; 
+            return t.status!=='Завершена' && new Date(t.due) < new Date(); 
+          }).length}
+        ];
+        const ws2 = XLSX.utils.json_to_sheet(stats); 
+        XLSX.utils.book_append_sheet(wb, ws2, 'Статистика');
+        
+        const wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+        saveAs(new Blob([wbout], {type:"application/octet-stream"}), 'tflow_report.xlsx');
+      }catch(e){ 
+        alert('Ошибка экспорта Excel: '+ e.message); 
+      }
+    }
+
+    function exportPDF(){
+      try{
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        // Используем стандартный шрифт
+        doc.setFont('helvetica');
+        
+        // Заголовок на английском для надежности
+        doc.setFontSize(16);
+        doc.text('Tasks Report - TFlow', 20, 20);
+        
+        // Дата
+        doc.setFontSize(10);
+        doc.setTextColor(100, 100, 100);
+        doc.text('Generated: ' + new Date().toLocaleString('ru-RU'), 20, 30);
+        
+        // Таблица с данными
+        const headers = [['ID', 'Title', 'Priority', 'Status', 'Assignee', 'Due Date']];
+        
+        const body = DATA.tasks.map(task => [
+            task.id.toString(),
+            task.title || '',
+            task.priority || '',
+            task.status || '',
+            task.assignee || '',
+            task.due || ''
+        ]);
+        
+        doc.autoTable({
+            startY: 40,
+            head: headers,
+            body: body,
+            headStyles: {
+                fillColor: [108, 169, 255],
+                textColor: 255,
+                fontStyle: 'bold'
+            },
+            styles: {
+                fontSize: 9,
+                cellPadding: 3
+            },
+            columnStyles: {
+                0: { cellWidth: 15 },
+                1: { cellWidth: 60 },
+                2: { cellWidth: 25 },
+                3: { cellWidth: 25 },
+                4: { cellWidth: 35 },
+                5: { cellWidth: 25 }
+            }
+        });
+        
+        // Статистика
+        const finalY = doc.lastAutoTable.finalY + 15;
+        doc.setFontSize(12);
+        doc.setTextColor(40, 40, 40);
+        doc.text('Statistics:', 20, finalY);
+        
+        doc.setFontSize(10);
+        const total = DATA.tasks.length;
+        const done = DATA.tasks.filter(t => t.status === 'Завершена').length;
+        const overdue = DATA.tasks.filter(t => {
+            if (!t.due) return false;
+            return t.status !== 'Завершена' && new Date(t.due) < new Date();
+        }).length;
+        
+        doc.text(`Total: ${total}`, 20, finalY + 8);
+        doc.text(`Done: ${done}`, 20, finalY + 16);
+        doc.text(`Overdue: ${overdue}`, 20, finalY + 24);
+        
+        doc.save('tflow_report.pdf');
+        
+      } catch(e) {
+        console.error('Ошибка при генерации PDF:', e);
+        alert('Ошибка при создании PDF: ' + e.message);
+      }
+    }
+    
+    /* ---------- Admin: add user ---------- */
+    function openAddUserModal(){
+      const modal = document.createElement('div'); 
+      modal.className='modal-backdrop';
+      modal.innerHTML = `
+        <div class="modal">
+          <h3>Добавить пользователя</h3>
+          <div style="margin-top:8px">
+            <div class="form-row">
+              <input id="newLogin" class="input" placeholder="Логин">
+              <input id="newPass" class="input" placeholder="Пароль">
+            </div>
+            <div class="form-row">
+              <input id="newName" class="input" placeholder="ФИО">
+              <select id="newRole" class="input">
+                <option value="user">user (только просмотр)</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
+            <div style="text-align:right;margin-top:8px">
+              <button class="btn ghost" id="cancelUserBtn">Отмена</button>
+              <button class="btn" id="saveUserBtn">Создать пользователя</button>
+            </div>
+          </div>
+        </div>
+      `;
+      modals.appendChild(modal);
+      
+      modal.querySelector('#cancelUserBtn').addEventListener('click', () => modal.remove());
+      
+      modal.querySelector('#saveUserBtn').addEventListener('click', ()=>{ 
+        const login = modal.querySelector('#newLogin').value.trim(), 
+              pass = modal.querySelector('#newPass').value.trim(), 
+              name = modal.querySelector('#newName').value.trim(), 
+              role = modal.querySelector('#newRole').value; 
+        if(!login||!pass){ alert('Введите логин и пароль'); return; } 
+        if(DATA.users.some(u=>u.login===login)){ alert('Пользователь с таким логином уже существует'); return; } 
+        const nid = (DATA.users.reduce((s,u)=>Math.max(s,u.id),0)||0)+1; 
+        DATA.users.push({id:nid, login, password:pass, role, name: name || login}); 
+        saveData(); 
+        modal.remove(); 
+        alert('Пользователь создан: ' + login); 
+      });
+    }
+
+    /* ---------- Feedback ---------- */
+    document.getElementById('sendFeedback').addEventListener('click', ()=>{ 
+      alert('Спасибо! Сообщение отправлено (демо).'); 
+      document.getElementById('fbName').value=''; 
+      document.getElementById('fbEmail').value=''; 
+      document.getElementById('fbText').value=''; 
+    });
+
+    /* ---------- Init ---------- */
+    renderHome(); 
+    renderTasksTable(); 
+    renderEmployeesTable(); 
+    renderPositions(); 
+    renderNews(); 
+    renderReports();
+    // login remains first screen
+  </script>
+</body>
+</html>
